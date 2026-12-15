@@ -4,7 +4,6 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -17,32 +16,40 @@ class PdfViewerViewModel(application: Application) : AndroidViewModel(applicatio
     private val _uiState = MutableStateFlow<PdfViewerUiState>(PdfViewerUiState.Idle)
     val uiState: StateFlow<PdfViewerUiState> = _uiState
 
-    // Map to keep track of total pages for each file index
-    private val fileTotalPages = mutableMapOf<Int, Int>()
+    // Map to keep track of total pages for each file URI string
+    private val fileTotalPages = mutableMapOf<String, Int>()
 
     fun setFiles(files: List<Uri>, initialIndex: Int) {
+        val safeIndex = if (initialIndex in files.indices) initialIndex else 0
+        val initialUriKey = files.getOrNull(safeIndex)?.toString()
+        val initialTotalPages = initialUriKey?.let { fileTotalPages[it] } ?: 0
+
         _uiState.value = PdfViewerUiState.Success(
             files = files,
-            currentFileIndex = initialIndex,
+            currentFileIndex = safeIndex,
             currentPageIndex = 0,
-            totalPages = 0
+            totalPages = initialTotalPages
         )
-        if (initialIndex < files.size) {
-            markPdfAsOpened(files[initialIndex])
+        if (safeIndex < files.size) {
+            markPdfAsOpened(files[safeIndex])
         }
     }
 
     fun onPageChanged(fileIndex: Int, pageIndex: Int, totalPages: Int) {
         val currentState = _uiState.value
         if (currentState is PdfViewerUiState.Success) {
-            if (totalPages > 0) {
-                fileTotalPages[fileIndex] = totalPages
-            }
-            if (currentState.currentFileIndex == fileIndex) {
-                _uiState.value = currentState.copy(
-                    currentPageIndex = pageIndex,
-                    totalPages = if (totalPages > 0) totalPages else (fileTotalPages[fileIndex] ?: currentState.totalPages)
-                )
+            if (fileIndex in currentState.files.indices) {
+                val uriKey = currentState.files[fileIndex].toString()
+                if (totalPages > 0) {
+                    fileTotalPages[uriKey] = totalPages
+                }
+                if (currentState.currentFileIndex == fileIndex) {
+                    val knownTotal = if (totalPages > 0) totalPages else (fileTotalPages[uriKey] ?: currentState.totalPages)
+                    _uiState.value = currentState.copy(
+                        currentPageIndex = pageIndex,
+                        totalPages = knownTotal
+                    )
+                }
             }
         }
     }
@@ -50,13 +57,14 @@ class PdfViewerViewModel(application: Application) : AndroidViewModel(applicatio
     fun onFileChanged(fileIndex: Int) {
         val currentState = _uiState.value
         if (currentState is PdfViewerUiState.Success) {
-            val totalPages = fileTotalPages[fileIndex] ?: 0
-            _uiState.value = currentState.copy(
-                currentFileIndex = fileIndex,
-                currentPageIndex = 0,
-                totalPages = totalPages
-            )
-            if (fileIndex < currentState.files.size) {
+            if (fileIndex in currentState.files.indices) {
+                val uriKey = currentState.files[fileIndex].toString()
+                val totalPages = fileTotalPages[uriKey] ?: 0
+                _uiState.value = currentState.copy(
+                    currentFileIndex = fileIndex,
+                    currentPageIndex = 0,
+                    totalPages = totalPages
+                )
                 markPdfAsOpened(currentState.files[fileIndex])
             }
         }
@@ -79,6 +87,7 @@ class PdfViewerViewModel(application: Application) : AndroidViewModel(applicatio
                     viewModelScope.launch {
                         val success = fileRepository.deleteFile(File(path))
                         if (success) {
+                            fileTotalPages.remove(uri.toString())
                             val newFiles = currentState.files.toMutableList()
                             val removedIndex = currentState.currentFileIndex
                             newFiles.removeAt(removedIndex)
@@ -90,11 +99,16 @@ class PdfViewerViewModel(application: Application) : AndroidViewModel(applicatio
                             } else {
                                 newFiles.size - 1
                             }
+
+                            val nextTotalPages = if (nextIndex != -1 && nextIndex < newFiles.size) {
+                                fileTotalPages[newFiles[nextIndex].toString()] ?: 0
+                            } else 0
                             
                             _uiState.value = currentState.copy(
                                 files = newFiles,
                                 currentFileIndex = if (nextIndex != -1) nextIndex else 0,
-                                totalPages = 0
+                                currentPageIndex = 0,
+                                totalPages = nextTotalPages
                             )
                             onComplete(true, nextIndex)
                         } else {
@@ -122,10 +136,18 @@ class PdfViewerViewModel(application: Application) : AndroidViewModel(applicatio
                         val renamedFile = File(file.parent, finalName)
                         val success = fileRepository.renameFile(file, newName)
                         if (success) {
+                            val oldUriKey = uri.toString()
+                            val newUri = Uri.fromFile(renamedFile)
+                            val newUriKey = newUri.toString()
+
+                            fileTotalPages.remove(oldUriKey)?.let { pages ->
+                                fileTotalPages[newUriKey] = pages
+                            }
+
                             val newFiles = currentState.files.toMutableList()
-                            newFiles[currentState.currentFileIndex] = Uri.fromFile(renamedFile)
+                            newFiles[currentState.currentFileIndex] = newUri
                             _uiState.value = currentState.copy(files = newFiles)
-                            markPdfAsOpened(Uri.fromFile(renamedFile))
+                            markPdfAsOpened(newUri)
                         }
                         onComplete(success, if (success) renamedFile else null)
                     }
@@ -165,10 +187,8 @@ class PdfViewerViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun getFoldersWithPdfs(): List<File> {
-        return kotlinx.coroutines.runBlocking(Dispatchers.IO) {
-            fileRepository.getFoldersWithPdfs()
-        }
+    suspend fun getFoldersWithPdfs(): List<File> {
+        return fileRepository.getFoldersWithPdfs()
     }
 }
 

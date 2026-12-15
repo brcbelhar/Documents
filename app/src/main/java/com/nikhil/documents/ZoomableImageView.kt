@@ -82,8 +82,11 @@ class ZoomableImageView @JvmOverloads constructor(
         mGestureDetector.onTouchEvent(event)
         val curr = PointF(event.x, event.y)
 
-        when (event.action) {
+        when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (saveScale > 1f) {
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                }
                 last.set(curr)
                 start.set(last)
                 mode = DRAG
@@ -195,24 +198,18 @@ class ZoomableImageView @JvmOverloads constructor(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        viewWidth = MeasureSpec.getSize(widthMeasureSpec)
-        viewHeight = MeasureSpec.getSize(heightMeasureSpec)
+        val newWidth = MeasureSpec.getSize(widthMeasureSpec)
+        val newHeight = MeasureSpec.getSize(heightMeasureSpec)
 
         if (drawable == null || drawable.intrinsicWidth == 0 || drawable.intrinsicHeight == 0) return
 
-        val bmWidth = drawable.intrinsicWidth.toFloat()
-        val bmHeight = drawable.intrinsicHeight.toFloat()
-        val scale: Float = if (viewWidth / bmWidth < viewHeight / bmHeight) viewWidth / bmWidth else viewHeight / bmHeight
-        matrix.setScale(scale, scale)
+        if (viewWidth != newWidth || viewHeight != newHeight) {
+            viewWidth = newWidth
+            viewHeight = newHeight
 
-        // Center the image
-        var redundantYSpace = viewHeight.toFloat() - scale * bmHeight
-        var redundantXSpace = viewWidth.toFloat() - scale * bmWidth
-        redundantYSpace /= 2f
-        redundantXSpace /= 2f
-        matrix.postTranslate(redundantXSpace, redundantYSpace)
-        origWidth = viewWidth - 2 * redundantXSpace
-        origHeight = viewHeight - 2 * redundantYSpace
-        imageMatrix = matrix
+            if (saveScale == 1f) {
+                resetZoom()
+            }
+        }
     }
 }

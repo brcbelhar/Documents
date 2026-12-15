@@ -187,6 +187,10 @@ class PdfViewerActivity : AppCompatActivity() {
                 if (newName.isNotEmpty() && newName != file.nameWithoutExtension) {
                     viewModel.renameCurrentFile(newName) { success, _ ->
                         if (success) {
+                            val state = viewModel.uiState.value
+                            if (state is PdfViewerUiState.Success) {
+                                (fileViewPager.adapter as? PdfFileAdapter)?.updateList(state.files)
+                            }
                             Toast.makeText(this, "File renamed", Toast.LENGTH_SHORT).show()
                         } else {
                             Toast.makeText(this, "Failed to rename", Toast.LENGTH_SHORT).show()
@@ -212,7 +216,11 @@ class PdfViewerActivity : AppCompatActivity() {
                             val state = viewModel.uiState.value
                             if (state is PdfViewerUiState.Success) {
                                 (fileViewPager.adapter as? PdfFileAdapter)?.updateList(state.files)
+                                val oldIndex = fileViewPager.currentItem
                                 fileViewPager.setCurrentItem(nextIndex, false)
+                                if (oldIndex == nextIndex) {
+                                    viewModel.onFileChanged(nextIndex)
+                                }
                             }
                         }
                     } else {
@@ -225,72 +233,75 @@ class PdfViewerActivity : AppCompatActivity() {
     }
 
     private fun showMoveDialog(file: File) {
-        val folders = viewModel.getFoldersWithPdfs().filter {
-            it.absolutePath != file.parentFile?.absolutePath
-        }
-        if (folders.isEmpty()) {
-            Toast.makeText(this, "No target folders available", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val dialogView = LayoutInflater.from(this).inflate(R.layout.dialog_move, null)
-        val recyclerView = dialogView.findViewById<RecyclerView>(R.id.rv_folders)
-        val btnCancel = dialogView.findViewById<View>(R.id.btn_cancel)
-        val btnCreateFolder = dialogView.findViewById<View>(R.id.btn_create_folder)
-
-        val alertDialog = AlertDialog.Builder(this)
-            .setView(dialogView)
-            .create()
-
-        alertDialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-
-        btnCancel.setOnClickListener { alertDialog.dismiss() }
-        
-        btnCreateFolder.setOnClickListener {
-            alertDialog.dismiss()
-            showCreateFolderDialog { newFolder ->
-                viewModel.moveCurrentFile(newFolder) { success ->
-                    if (success) {
-                        Toast.makeText(this@PdfViewerActivity, "File moved", Toast.LENGTH_SHORT).show()
-                        finish()
-                    } else {
-                        Toast.makeText(this@PdfViewerActivity, "Failed to move", Toast.LENGTH_SHORT).show()
-                    }
-                }
+        lifecycleScope.launch {
+            val allFolders = viewModel.getFoldersWithPdfs()
+            val folders = allFolders.filter {
+                it.absolutePath != file.parentFile?.absolutePath
             }
-        }
-
-        recyclerView.layoutManager = LinearLayoutManager(this)
-        recyclerView.adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-            inner class FolderViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-                val tvName: TextView = view.findViewById(R.id.tv_folder_name)
+            if (folders.isEmpty()) {
+                Toast.makeText(this@PdfViewerActivity, "No target folders available", Toast.LENGTH_SHORT).show()
+                return@launch
             }
 
-            override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-                val v = LayoutInflater.from(parent.context).inflate(R.layout.item_dialog_folder, parent, false)
-                return FolderViewHolder(v)
-            }
+            val dialogView = LayoutInflater.from(this@PdfViewerActivity).inflate(R.layout.dialog_move, null)
+            val recyclerView = dialogView.findViewById<RecyclerView>(R.id.rv_folders)
+            val btnCancel = dialogView.findViewById<View>(R.id.btn_cancel)
+            val btnCreateFolder = dialogView.findViewById<View>(R.id.btn_create_folder)
 
-            override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-                val folder = folders[position]
-                (holder as FolderViewHolder).tvName.text = folder.name
-                holder.itemView.setOnClickListener {
-                    viewModel.moveCurrentFile(folder) { success ->
+            val alertDialog = AlertDialog.Builder(this@PdfViewerActivity)
+                .setView(dialogView)
+                .create()
+
+            alertDialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+            btnCancel.setOnClickListener { alertDialog.dismiss() }
+            
+            btnCreateFolder.setOnClickListener {
+                alertDialog.dismiss()
+                showCreateFolderDialog { newFolder ->
+                    viewModel.moveCurrentFile(newFolder) { success ->
                         if (success) {
                             Toast.makeText(this@PdfViewerActivity, "File moved", Toast.LENGTH_SHORT).show()
                             finish()
                         } else {
                             Toast.makeText(this@PdfViewerActivity, "Failed to move", Toast.LENGTH_SHORT).show()
                         }
-                        alertDialog.dismiss()
                     }
                 }
             }
 
-            override fun getItemCount() = folders.size
-        }
+            recyclerView.layoutManager = LinearLayoutManager(this@PdfViewerActivity)
+            recyclerView.adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+                inner class FolderViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+                    val tvName: TextView = view.findViewById(R.id.tv_folder_name)
+                }
 
-        alertDialog.show()
+                override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+                    val v = LayoutInflater.from(parent.context).inflate(R.layout.item_dialog_folder, parent, false)
+                    return FolderViewHolder(v)
+                }
+
+                override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+                    val folder = folders[position]
+                    (holder as FolderViewHolder).tvName.text = folder.name
+                    holder.itemView.setOnClickListener {
+                        viewModel.moveCurrentFile(folder) { success ->
+                            if (success) {
+                                Toast.makeText(this@PdfViewerActivity, "File moved", Toast.LENGTH_SHORT).show()
+                                finish()
+                            } else {
+                                Toast.makeText(this@PdfViewerActivity, "Failed to move", Toast.LENGTH_SHORT).show()
+                            }
+                            alertDialog.dismiss()
+                        }
+                    }
+                }
+
+                override fun getItemCount() = folders.size
+            }
+
+            alertDialog.show()
+        }
     }
 
     private fun showCreateFolderDialog(onFolderCreated: (File) -> Unit) {

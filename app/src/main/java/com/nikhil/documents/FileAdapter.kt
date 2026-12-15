@@ -37,6 +37,9 @@ class FileAdapter(
                 notifyDataSetChanged()
             }
         }
+        if (metaChanged && newFiles == currentList) {
+            notifyDataSetChanged()
+        }
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): FileViewHolder {
