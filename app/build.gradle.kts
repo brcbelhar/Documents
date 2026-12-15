@@ -50,6 +50,7 @@ tasks.register("publishUpdate") {
     description = "Automatically updates update/version.json, copies app-release.apk, and pushes to GitHub."
 
     dependsOn("assembleRelease")
+    notCompatibleWithConfigurationCache("Custom git publishing task uses script references during execution.")
 
     doLast {
         val rootDirFile = layout.projectDirectory.asFile
