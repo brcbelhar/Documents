@@ -71,6 +71,8 @@ tasks.register("publishUpdate") {
             println("⚠️ Release APK not found in ${apkOutputDir.absolutePath}")
         }
 
+        println("RAW versionCode = ${android.defaultConfig.versionCode}")
+        println("RAW versionName = ${android.defaultConfig.versionName}")
         val vCode = android.defaultConfig.versionCode ?: 1
         val vName = android.defaultConfig.versionName ?: "1.0"
         println("DEBUG versionCode = $vCode, versionName = $vName")
