@@ -71,8 +71,8 @@ tasks.register("publishUpdate") {
             println("⚠️ Release APK not found in ${apkOutputDir.absolutePath}")
         }
 
-        val vCode = android.defaultConfig.versionCode ?: 1
-        val vName = android.defaultConfig.versionName ?: "1.0"
+        val vCode = android.defaultConfig.versionCode ?: 4
+        val vName = android.defaultConfig.versionName ?: "1.4"
 
         val versionJson = File(updateDir, "version.json")
         val jsonContent = """
