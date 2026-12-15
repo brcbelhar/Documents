@@ -202,7 +202,7 @@ class MainActivity : AppCompatActivity() {
                         }
                         is AppUpdateStatus.ForceUpdateRequired -> {
                             isManualUpdateCheck = false
-                            showUpdateDialog(status.info, isForce = true)
+                            showUpdateDialog(status.info, isForce = false)
                         }
                         is AppUpdateStatus.Idle -> {
                             updateDialog?.dismiss()

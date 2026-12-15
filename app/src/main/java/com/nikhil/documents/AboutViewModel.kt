@@ -153,9 +153,7 @@ class AboutViewModel(application: Application) : AndroidViewModel(application) {
             )
 
             val currentCode = getInstalledVersionCode()
-            if (currentCode < minVersionCode || (currentCode < latestVersionCode && forceUpdate)) {
-                AppUpdateStatus.ForceUpdateRequired(info)
-            } else if (currentCode < latestVersionCode) {
+            if (currentCode < latestVersionCode) {
                 AppUpdateStatus.UpdateAvailable(info)
             } else {
                 AppUpdateStatus.UpToDate

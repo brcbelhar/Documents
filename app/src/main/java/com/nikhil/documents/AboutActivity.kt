@@ -59,6 +59,7 @@ class AboutActivity : AppCompatActivity() {
         initViews()
         setupListeners()
         setupObservers()
+        viewModel.checkForUpdates()
     }
 
     private fun initViews() {
