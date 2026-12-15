@@ -239,7 +239,7 @@ class MainActivity : AppCompatActivity() {
         val options = mutableListOf<String>()
         options.add(if (isPathVisible) "Hide Path" else "Show Path")
         options.add(if (viewModel.sortOrder == SortOrder.NAME) "Sort by Date" else "Sort by Alphabet")
-        options.add("Check for Updates")
+        options.add("About")
 
         AlertDialog.Builder(this)
             .setItems(options.toTypedArray()) { _, which ->
@@ -257,9 +257,8 @@ class MainActivity : AppCompatActivity() {
                         viewModel.setSortOrder(SortOrder.NAME)
                         Toast.makeText(this, "Sorted by Alphabet", Toast.LENGTH_SHORT).show()
                     }
-                    selectedOption == "Check for Updates" -> {
-                        isManualUpdateCheck = true
-                        viewModel.checkForUpdates(isManualCheck = true)
+                    selectedOption == "About" -> {
+                        startActivity(Intent(this, AboutActivity::class.java))
                     }
                 }
             }
