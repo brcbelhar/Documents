@@ -53,7 +53,7 @@ tasks.register("publishUpdate") {
     notCompatibleWithConfigurationCache("Custom git publishing task uses script references during execution.")
 
     doLast {
-        val rootDirFile = layout.projectDirectory.asFile
+        val rootDirFile = rootProject.rootDir
         val outputDir = layout.buildDirectory.dir("outputs/apk/release")
         val updateDir = File(rootDirFile, "update")
         if (!updateDir.exists()) {
