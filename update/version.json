@@ -1,10 +1,10 @@
 {
-  "latest_version_code": 1,
-  "latest_version_name": "1.1",
-  "min_version_code": 1,
+  "latest_version_code": 2,
+  "latest_version_name": "1.2",
+  "min_version_code": 2,
   "force_update": false,
   "apk_url": "https://raw.githubusercontent.com/brcbelhar/Documents/main/update/app-release.apk",
   "update_title": "App Update Available",
-  "update_message": "A new update (v1.1) for Documents App is available. Please update to get the latest features.",
+  "update_message": "A new update (v1.2) for Documents App is available. Please update to get the latest features.",
   "release_notes": "• Performance and stability improvements\n• Bug fixes"
 }
