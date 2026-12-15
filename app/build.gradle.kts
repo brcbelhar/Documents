@@ -51,16 +51,18 @@ tasks.register("publishUpdate") {
 
     dependsOn("assembleRelease")
 
+    val rootDirFile = project.rootDir
+    val vCode = android.defaultConfig.versionCode ?: 1
+    val vName = android.defaultConfig.versionName ?: "1.0"
+    val outputDir = layout.buildDirectory.dir("outputs/apk/release")
+
     doLast {
-        val vCode = android.defaultConfig.versionCode ?: 1
-        val vName = android.defaultConfig.versionName ?: "1.0"
-        val rootDir = project.rootDir
-        val updateDir = File(rootDir, "update")
+        val updateDir = File(rootDirFile, "update")
         if (!updateDir.exists()) {
             updateDir.mkdirs()
         }
 
-        val apkOutputDir = layout.buildDirectory.dir("outputs/apk/release").get().asFile
+        val apkOutputDir = outputDir.get().asFile
         val releaseApk = apkOutputDir.listFiles()?.firstOrNull { it.name.endsWith(".apk") }
 
         if (releaseApk != null && releaseApk.exists()) {
@@ -91,17 +93,17 @@ tasks.register("publishUpdate") {
         try {
             providers.exec {
                 commandLine("git", "add", ".")
-                workingDir(rootDir)
+                workingDir(rootDirFile)
             }.result.get()
 
             providers.exec {
                 commandLine("git", "commit", "-m", "Auto update v$vName (build $vCode)")
-                workingDir(rootDir)
+                workingDir(rootDirFile)
             }.result.get()
 
             providers.exec {
                 commandLine("git", "push")
-                workingDir(rootDir)
+                workingDir(rootDirFile)
             }.result.get()
 
             println("🚀 Successfully pushed update v$vName to GitHub!")
