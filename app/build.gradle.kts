@@ -100,14 +100,20 @@ tasks.register("publishUpdate") {
             providers.exec {
                 commandLine("git", "commit", "-m", "Auto update v$vName (build $vCode)")
                 workingDir(rootDirFile)
+                isIgnoreExitValue = true
             }.result.get()
 
-            providers.exec {
-                commandLine("git", "push")
+            val pushResult = providers.exec {
+                commandLine("git", "push", "origin", "main")
                 workingDir(rootDirFile)
+                isIgnoreExitValue = true
             }.result.get()
 
-            println("🚀 Successfully pushed update to GitHub!")
+            if (pushResult.exitValue == 0) {
+                println("🚀 Successfully pushed update v$vName to GitHub!")
+            } else {
+                println("⚠️ Git push exited with code ${pushResult.exitValue}")
+            }
         } catch (e: Exception) {
             println("⚠️ Git auto-push result: ${e.message}")
         }
