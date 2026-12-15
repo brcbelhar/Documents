@@ -52,6 +52,9 @@ tasks.register("publishUpdate") {
     dependsOn("assembleRelease")
     notCompatibleWithConfigurationCache("Custom git publishing task uses script references during execution.")
 
+    val vCode = android.defaultConfig.versionCode ?: 1
+    val vName = android.defaultConfig.versionName ?: "1.0"
+
     doLast {
         val rootDirFile = layout.projectDirectory.asFile
         val outputDir = layout.buildDirectory.dir("outputs/apk/release")
@@ -74,19 +77,19 @@ tasks.register("publishUpdate") {
         val versionJson = File(updateDir, "version.json")
         val jsonContent = """
         {
-          "latest_version_code": 1,
-          "latest_version_name": "1.0",
-          "min_version_code": 1,
+          "latest_version_code": $vCode,
+          "latest_version_name": "$vName",
+          "min_version_code": $vCode,
           "force_update": false,
           "apk_url": "https://raw.githubusercontent.com/brcbelhar/Documents/main/update/app-release.apk",
           "update_title": "App Update Available",
-          "update_message": "A new update (v1.0) for Documents App is available. Please update to get the latest features.",
+          "update_message": "A new update (v$vName) for Documents App is available. Please update to get the latest features.",
           "release_notes": "• Performance and stability improvements\n• Bug fixes"
         }
         """.trimIndent()
 
         versionJson.writeText(jsonContent)
-        println("✅ Updated version.json")
+        println("✅ Updated version.json (versionCode = $vCode, versionName = $vName)")
 
         try {
             providers.exec {
@@ -95,7 +98,7 @@ tasks.register("publishUpdate") {
             }.result.get()
 
             providers.exec {
-                commandLine("git", "commit", "-m", "Auto update v1.0 (build 1)")
+                commandLine("git", "commit", "-m", "Auto update v$vName (build $vCode)")
                 workingDir(rootDirFile)
             }.result.get()
 
