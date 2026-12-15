@@ -52,9 +52,6 @@ tasks.register("publishUpdate") {
     dependsOn("assembleRelease")
     notCompatibleWithConfigurationCache("Custom git publishing task uses script references during execution.")
 
-    val vCode = android.defaultConfig.versionCode ?: 1
-    val vName = android.defaultConfig.versionName ?: "1.0"
-
     doLast {
         val rootDirFile = layout.projectDirectory.asFile
         val outputDir = layout.buildDirectory.dir("outputs/apk/release")
@@ -73,6 +70,10 @@ tasks.register("publishUpdate") {
         } else {
             println("⚠️ Release APK not found in ${apkOutputDir.absolutePath}")
         }
+
+        val vCode = android.defaultConfig.versionCode ?: 1
+        val vName = android.defaultConfig.versionName ?: "1.0"
+        println("DEBUG versionCode = $vCode, versionName = $vName")
 
         val versionJson = File(updateDir, "version.json")
         val jsonContent = """
