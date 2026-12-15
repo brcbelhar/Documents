@@ -51,12 +51,9 @@ tasks.register("publishUpdate") {
 
     dependsOn("assembleRelease")
 
-    val rootDirFile = project.rootDir
-    val vCode = android.defaultConfig.versionCode ?: 1
-    val vName = android.defaultConfig.versionName ?: "1.0"
-    val outputDir = layout.buildDirectory.dir("outputs/apk/release")
-
     doLast {
+        val rootDirFile = layout.projectDirectory.asFile
+        val outputDir = layout.buildDirectory.dir("outputs/apk/release")
         val updateDir = File(rootDirFile, "update")
         if (!updateDir.exists()) {
             updateDir.mkdirs()
@@ -76,19 +73,19 @@ tasks.register("publishUpdate") {
         val versionJson = File(updateDir, "version.json")
         val jsonContent = """
         {
-          "latest_version_code": $vCode,
-          "latest_version_name": "$vName",
-          "min_version_code": $vCode,
+          "latest_version_code": 1,
+          "latest_version_name": "1.0",
+          "min_version_code": 1,
           "force_update": false,
           "apk_url": "https://raw.githubusercontent.com/brcbelhar/Documents/main/update/app-release.apk",
           "update_title": "App Update Available",
-          "update_message": "A new update (v$vName) for Documents App is available. Please update to get the latest features.",
+          "update_message": "A new update (v1.0) for Documents App is available. Please update to get the latest features.",
           "release_notes": "• Performance and stability improvements\n• Bug fixes"
         }
         """.trimIndent()
 
         versionJson.writeText(jsonContent)
-        println("✅ Updated version.json (versionCode = $vCode, versionName = $vName)")
+        println("✅ Updated version.json")
 
         try {
             providers.exec {
@@ -97,7 +94,7 @@ tasks.register("publishUpdate") {
             }.result.get()
 
             providers.exec {
-                commandLine("git", "commit", "-m", "Auto update v$vName (build $vCode)")
+                commandLine("git", "commit", "-m", "Auto update v1.0 (build 1)")
                 workingDir(rootDirFile)
             }.result.get()
 
@@ -106,7 +103,7 @@ tasks.register("publishUpdate") {
                 workingDir(rootDirFile)
             }.result.get()
 
-            println("🚀 Successfully pushed update v$vName to GitHub!")
+            println("🚀 Successfully pushed update to GitHub!")
         } catch (e: Exception) {
             println("⚠️ Git auto-push result: ${e.message}")
         }
