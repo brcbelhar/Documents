@@ -71,12 +71,8 @@ tasks.register("publishUpdate") {
             println("⚠️ Release APK not found in ${apkOutputDir.absolutePath}")
         }
 
-        val appExt = project.extensions.getByType(com.android.build.api.dsl.ApplicationExtension::class.java)
-        println("appExt.defaultConfig.versionCode is ${appExt.defaultConfig.versionCode}")
-        println("appExt.defaultConfig.versionName is ${appExt.defaultConfig.versionName}")
-        val vCode = appExt.defaultConfig.versionCode ?: 1
-        val vName = appExt.defaultConfig.versionName ?: "1.0"
-        println("DEBUG versionCode = $vCode, versionName = $vName")
+        val vCode = android.defaultConfig.versionCode ?: 1
+        val vName = android.defaultConfig.versionName ?: "1.0"
 
         val versionJson = File(updateDir, "version.json")
         val jsonContent = """
