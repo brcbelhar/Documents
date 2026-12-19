@@ -94,7 +94,7 @@ tasks.register("publishUpdate") {
         val vName = android.defaultConfig.versionName ?: "1.0"
         val tagName = "v$vName"
 
-        val releaseApkUrl = "https://github.com/brcbelhar/Documents/releases/download/$tagName/app-release.apk"
+        val releaseApkUrl = "https://raw.githubusercontent.com/brcbelhar/Documents/main/update/app-release.apk"
 
         val versionJson = File(updateDir, "version.json")
         val jsonContent = """

@@ -37,6 +37,7 @@ object AppUpdateDownloader {
                 connection.connectTimeout = 30000
                 connection.readTimeout = 60000
                 connection.instanceFollowRedirects = true
+                connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Android; Mobile; rv:100.0) Gecko/100.0 Firefox/100.0")
 
                 val responseCode = connection.responseCode
                 if (responseCode == HttpURLConnection.HTTP_MOVED_PERM ||
