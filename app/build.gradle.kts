@@ -32,6 +32,7 @@ android {
 
     buildTypes {
         debug {
+            isDebuggable = false
             val releaseSigning = signingConfigs.findByName("release")
             if (releaseSigning?.storeFile?.exists() == true) {
                 signingConfig = releaseSigning
