@@ -31,10 +31,6 @@ android {
     }
 
     buildTypes {
-        getByName("debug") {
-            isDebuggable = false
-            signingConfig = signingConfigs.getByName("release")
-        }
         getByName("release") {
             isMinifyEnabled = false
             optimization {
