@@ -32,14 +32,15 @@ android {
 
     buildTypes {
         release {
+            isMinifyEnabled = false
             optimization {
                 enable = false
             }
             val releaseSigning = signingConfigs.findByName("release")
-            if (releaseSigning != null && releaseSigning.storeFile?.exists() == true) {
-                signingConfig = releaseSigning
+            signingConfig = if (releaseSigning?.storeFile?.exists() == true) {
+                releaseSigning
             } else {
-                signingConfig = signingConfigs.getByName("debug")
+                signingConfigs.getByName("debug")
             }
         }
     }
@@ -81,7 +82,7 @@ tasks.register("publishUpdate") {
         val apkOutputDir = outputDir.get().asFile
         val releaseApk = apkOutputDir.listFiles()?.firstOrNull { it.name.endsWith(".apk") }
 
-        if (releaseApk != null && releaseApk.exists()) {
+        if ((releaseApk != null) && releaseApk.exists()) {
             val targetApk = File(updateDir, "app-release.apk")
             releaseApk.copyTo(targetApk, overwrite = true)
             println("✅ Copied ${releaseApk.name} to ${targetApk.absolutePath}")
