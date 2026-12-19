@@ -138,38 +138,97 @@ class PdfViewerActivity : AppCompatActivity() {
         if (state !is PdfViewerUiState.Success) return
 
         val uri = state.files[state.currentFileIndex]
-        if (uri.scheme != "file") {
-            Toast.makeText(this, "Operations only supported for local files", Toast.LENGTH_SHORT).show()
-            return
-        }
+        val isExternalSource = (Intent.ACTION_VIEW == intent.action) || (uri.scheme != "file")
 
-        val file = File(uri.path!!)
-        val options = arrayOf("Share", "Move", "Rename", "Delete")
-        
-        AlertDialog.Builder(this)
-            .setTitle(file.nameWithoutExtension)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> shareFile(file)
-                    1 -> showMoveDialog(file)
-                    2 -> showRenameDialog(file)
-                    3 -> showDeleteDialog(file)
+        if (isExternalSource) {
+            val displayName = getUriDisplayName(uri)
+            val options = arrayOf("Share", "Download")
+
+            AlertDialog.Builder(this)
+                .setTitle(if (displayName.contains(".")) displayName.substringBeforeLast(".") else displayName)
+                .setItems(options) { _, which ->
+                    when (which) {
+                        0 -> shareUri(uri)
+                        1 -> downloadToDocuments(uri)
+                    }
                 }
-            }
-            .show()
+                .show()
+        } else {
+            val file = File(uri.path!!)
+            val options = arrayOf("Share", "Download", "Move", "Rename", "Delete")
+
+            AlertDialog.Builder(this)
+                .setTitle(file.nameWithoutExtension)
+                .setItems(options) { _, which ->
+                    when (which) {
+                        0 -> shareUri(uri)
+                        1 -> downloadToDocuments(uri)
+                        2 -> showMoveDialog(file)
+                        3 -> showRenameDialog(file)
+                        4 -> showDeleteDialog(file)
+                    }
+                }
+                .show()
+        }
     }
 
-    private fun shareFile(file: File) {
+    private fun getUriDisplayName(uri: Uri): String {
+        if (uri.scheme == "file") {
+            return uri.path?.let { File(it).name } ?: "Document.pdf"
+        }
+        var name: String? = null
+        if (uri.scheme == "content") {
+            try {
+                contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val nameIdx = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                        if (nameIdx != -1) {
+                            name = cursor.getString(nameIdx)
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // Ignore
+            }
+        }
+        return name ?: uri.lastPathSegment ?: "Document.pdf"
+    }
+
+    private fun shareUri(uri: Uri) {
         try {
-            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val shareableUri: Uri = if (uri.scheme == "file") {
+                FileProvider.getUriForFile(this, "$packageName.fileprovider", File(uri.path!!))
+            } else {
+                uri
+            }
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "application/pdf"
-                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_STREAM, shareableUri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             startActivity(Intent.createChooser(intent, "Share PDF"))
         } catch (e: Exception) {
             Toast.makeText(this, "Sharing failed: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun downloadToDocuments(uri: Uri) {
+        lifecycleScope.launch {
+            val result = viewModel.savePdfToPublicDocuments(uri)
+            if (result.isSuccess) {
+                val savedFile = result.getOrNull()
+                Toast.makeText(
+                    this@PdfViewerActivity,
+                    "Downloaded to Documents: ${savedFile?.name}",
+                    Toast.LENGTH_LONG
+                ).show()
+            } else {
+                Toast.makeText(
+                    this@PdfViewerActivity,
+                    "Download failed: ${result.exceptionOrNull()?.message}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
 

@@ -2,11 +2,15 @@ package com.nikhil.documents
 
 import android.app.Application
 import android.net.Uri
+import android.os.Environment
+import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class PdfViewerViewModel(application: Application) : AndroidViewModel(application) {
@@ -189,6 +193,63 @@ class PdfViewerViewModel(application: Application) : AndroidViewModel(applicatio
 
     suspend fun getFoldersWithPdfs(): List<File> {
         return fileRepository.getFoldersWithPdfs()
+    }
+
+    suspend fun savePdfToPublicDocuments(uri: Uri): Result<File> = withContext(Dispatchers.IO) {
+        try {
+            val context = getApplication<Application>()
+            val documentsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
+            if (!documentsDir.exists()) {
+                documentsDir.mkdirs()
+            }
+
+            var fileName = "Document_${System.currentTimeMillis()}.pdf"
+            if (uri.scheme == "content") {
+                try {
+                    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                            if (nameIndex != -1) {
+                                val name = cursor.getString(nameIndex)
+                                if (!name.isNullOrBlank()) {
+                                    fileName = name
+                                }
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    // Fall back to default filename
+                }
+            } else if (uri.scheme == "file") {
+                uri.path?.let { p ->
+                    val f = File(p)
+                    if (f.name.isNotBlank()) fileName = f.name
+                }
+            }
+
+            if (!fileName.lowercase().endsWith(".pdf")) {
+                fileName = "$fileName.pdf"
+            }
+
+            var targetFile = File(documentsDir, fileName)
+            var count = 1
+            val nameWithoutExt = if (fileName.contains(".")) fileName.substringBeforeLast(".") else fileName
+            val ext = if (fileName.contains(".")) fileName.substringAfterLast(".") else "pdf"
+            while (targetFile.exists()) {
+                targetFile = File(documentsDir, "$nameWithoutExt ($count).$ext")
+                count++
+            }
+
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                targetFile.outputStream().use { output ->
+                    input.copyTo(output)
+                }
+            } ?: return@withContext Result.failure(Exception("Cannot open stream for PDF"))
+
+            Result.success(targetFile)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 }
 
