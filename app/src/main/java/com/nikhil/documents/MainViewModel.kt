@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -246,102 +245,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _appUpdateStatus.value = AppUpdateStatus.Checking
             }
             val status = withContext(Dispatchers.IO) {
-                fetchUpdateInfo()
+                AppUpdateFetcher.fetchUpdateInfo(getInstalledVersionCode())
             }
             _appUpdateStatus.value = status
-        }
-    }
-
-    private fun fetchUpdateInfo(): AppUpdateStatus {
-        val urls = listOf(
-            "https://raw.githubusercontent.com/brcbelhar/Documents/main/update/version.json",
-            "https://raw.githubusercontent.com/brcbelhar/Documents/master/update/version.json"
-        )
-
-        var jsonString: String? = null
-        var lastException: Exception? = null
-
-        for (urlString in urls) {
-            try {
-                val url = URL(urlString)
-                val conn = url.openConnection() as HttpURLConnection
-                conn.connectTimeout = 15000
-                conn.readTimeout = 15000
-                conn.instanceFollowRedirects = true
-
-                if (conn.responseCode in 200..299) {
-                    jsonString = conn.inputStream.bufferedReader().use { it.readText() }
-                    conn.disconnect()
-                    break
-                } else {
-                    conn.disconnect()
-                }
-            } catch (e: Exception) {
-                lastException = e
-            }
-        }
-
-        if (jsonString.isNullOrBlank()) {
-            return AppUpdateStatus.Error(lastException?.message ?: "Unable to fetch update information")
-        }
-
-        return try {
-            val json = JSONObject(jsonString)
-            val latestVersionCode = when {
-                json.has("latest_version_code") -> json.getInt("latest_version_code")
-                json.has("versionCode") -> json.getInt("versionCode")
-                else -> 1
-            }
-            val latestVersionName = when {
-                json.has("latest_version_name") -> json.getString("latest_version_name")
-                json.has("versionName") -> json.getString("versionName")
-                else -> "1.0"
-            }
-            val minVersionCode = when {
-                json.has("min_version_code") -> json.getInt("min_version_code")
-                json.has("minVersionCode") -> json.getInt("minVersionCode")
-                else -> 1
-            }
-            val forceUpdate = when {
-                json.has("force_update") -> json.getBoolean("force_update")
-                json.has("forceUpdate") -> json.getBoolean("forceUpdate")
-                else -> false
-            }
-            val apkUrl = when {
-                json.has("apk_url") -> json.getString("apk_url")
-                json.has("downloadUrl") -> json.getString("downloadUrl")
-                else -> ""
-            }
-            val updateTitle = json.optString("update_title", "App Update Available")
-            val updateMessage = json.optString(
-                "update_message",
-                "A new update (v$latestVersionName) for Documents App is available. Please update to continue using the application."
-            )
-            val releaseNotes = when {
-                json.has("release_notes") -> json.getString("release_notes")
-                json.has("releaseNotes") -> json.getString("releaseNotes")
-                else -> ""
-            }
-
-            val info = AppUpdateInfo(
-                latestVersionCode = latestVersionCode,
-                latestVersionName = latestVersionName,
-                minRequiredVersionCode = minVersionCode,
-                forceUpdate = forceUpdate,
-                apkUrl = apkUrl,
-                updateTitle = updateTitle,
-                updateMessage = updateMessage,
-                releaseNotes = releaseNotes
-            )
-
-            val currentCode = getInstalledVersionCode()
-            if (currentCode < latestVersionCode) {
-                AppUpdateStatus.UpdateAvailable(info)
-            } else {
-                AppUpdateStatus.UpToDate
-            }
-        } catch (e: Exception) {
-            AppUpdateStatus.Error("Failed to parse update info: ${e.message}")
         }
     }
 

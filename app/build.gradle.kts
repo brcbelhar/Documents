@@ -66,7 +66,7 @@ dependencies {
 
 tasks.register("publishUpdate") {
     group = "publishing"
-    description = "Automatically updates update/version.json, copies app-release.apk, and pushes to GitHub."
+    description = "Automatically updates version.json, creates git tag/GitHub Release, and uploads app-release.apk asset."
 
     dependsOn("assembleRelease")
     notCompatibleWithConfigurationCache("Custom git publishing task uses script references during execution.")
@@ -82,16 +82,19 @@ tasks.register("publishUpdate") {
         val apkOutputDir = outputDir.get().asFile
         val releaseApk = apkOutputDir.listFiles()?.firstOrNull { it.name.endsWith(".apk") }
 
+        val targetApk = File(updateDir, "app-release.apk")
         if ((releaseApk != null) && releaseApk.exists()) {
-            val targetApk = File(updateDir, "app-release.apk")
             releaseApk.copyTo(targetApk, overwrite = true)
             println("✅ Copied ${releaseApk.name} to ${targetApk.absolutePath}")
         } else {
             println("⚠️ Release APK not found in ${apkOutputDir.absolutePath}")
         }
 
-        val vCode = android.defaultConfig.versionCode ?: 4
-        val vName = android.defaultConfig.versionName ?: "1.4"
+        val vCode = android.defaultConfig.versionCode ?: 1
+        val vName = android.defaultConfig.versionName ?: "1.0"
+        val tagName = "v$vName"
+
+        val releaseApkUrl = "https://github.com/brcbelhar/Documents/releases/download/$tagName/app-release.apk"
 
         val versionJson = File(updateDir, "version.json")
         val jsonContent = """
@@ -100,7 +103,7 @@ tasks.register("publishUpdate") {
           "latest_version_name": "$vName",
           "min_version_code": $vCode,
           "force_update": false,
-          "apk_url": "https://raw.githubusercontent.com/brcbelhar/Documents/main/update/app-release.apk",
+          "apk_url": "$releaseApkUrl",
           "update_title": "App Update Available",
           "update_message": "A new update (v$vName) for Documents App is available. Please update to get the latest features.",
           "release_notes": "• Performance and stability improvements\n• Bug fixes"
@@ -129,9 +132,33 @@ tasks.register("publishUpdate") {
             }.result.get()
 
             if (pushResult.exitValue == 0) {
-                println("🚀 Successfully pushed update v$vName to GitHub!")
-            } else {
-                println("⚠️ Git push exited with code ${pushResult.exitValue}")
+                println("🚀 Successfully pushed commit v$vName to GitHub main branch!")
+            }
+
+            providers.exec {
+                commandLine("git", "tag", "-a", tagName, "-m", "Release $tagName (build $vCode)")
+                workingDir(rootDirFile)
+                isIgnoreExitValue = true
+            }.result.get()
+
+            providers.exec {
+                commandLine("git", "push", "origin", tagName)
+                workingDir(rootDirFile)
+                isIgnoreExitValue = true
+            }.result.get()
+
+            if (targetApk.exists()) {
+                val ghResult = providers.exec {
+                    commandLine("gh", "release", "create", tagName, targetApk.absolutePath, "--title", "$tagName (build $vCode)", "--notes", "Release $tagName (build $vCode)", "--clobber")
+                    workingDir(rootDirFile)
+                    isIgnoreExitValue = true
+                }.result.get()
+
+                if (ghResult.exitValue == 0) {
+                    println("🎉 Successfully published GitHub Release $tagName with asset!")
+                } else {
+                    println("ℹ️ GitHub CLI release created or skipped (push tag $tagName used as backup).")
+                }
             }
         } catch (e: Exception) {
             println("⚠️ Git auto-push result: ${e.message}")
