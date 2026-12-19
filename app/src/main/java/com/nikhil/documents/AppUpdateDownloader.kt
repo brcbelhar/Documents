@@ -32,14 +32,16 @@ object AppUpdateDownloader {
             val maxRedirects = 5
 
             while (true) {
-                val url = URL(currentUrl)
+                val url = URL(currentUrl.trim())
+                android.util.Log.d("AppUpdateDownloader", "Connecting to URL: '${currentUrl.trim()}'")
                 connection = url.openConnection() as HttpURLConnection
                 connection.connectTimeout = 30000
                 connection.readTimeout = 60000
                 connection.instanceFollowRedirects = true
-                connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Android; Mobile; rv:100.0) Gecko/100.0 Firefox/100.0")
+                connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
 
                 val responseCode = connection.responseCode
+                android.util.Log.d("AppUpdateDownloader", "Response code: $responseCode")
                 if (responseCode == HttpURLConnection.HTTP_MOVED_PERM ||
                     responseCode == HttpURLConnection.HTTP_MOVED_TEMP ||
                     responseCode == HttpURLConnection.HTTP_SEE_OTHER ||

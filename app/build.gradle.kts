@@ -12,8 +12,8 @@ android {
         applicationId = "com.nikhil.documents"
         minSdk = 26
         targetSdk = 37
-        versionCode = 7
-        versionName = "1.7"
+        versionCode = 6
+        versionName = "1.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -31,6 +31,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            val releaseSigning = signingConfigs.findByName("release")
+            if (releaseSigning?.storeFile?.exists() == true) {
+                signingConfig = releaseSigning
+            }
+        }
         release {
             isMinifyEnabled = false
             optimization {
